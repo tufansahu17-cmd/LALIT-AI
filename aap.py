@@ -135,34 +135,30 @@ def speak_direct(text_to_speak):
         pass
 
 def generate_free_image(prompt_en):
-    encoded = urllib.parse.quote(prompt_en[:200])
-    seed = random.randint(1, 99999)
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-    
-    # Try Endpoint 1 (Pollinations Flux)
-    urls = [
-        f"https://pollinations.ai{encoded}?width=1024&height=1024&seed={seed}&nologo=true&model=flux",
-        f"https://pollinations.ai{encoded}?width=1024&height=1024&seed={seed}&nologo=true"
-    ]
-    
-    # Agar user ne HF_TOKEN Secrets mein daala ho toh FLUX.1-schnell chalayega
+    # 1. Hugging Face FLUX.1-schnell (Dedicated Fast Engine)
     if "HF_TOKEN" in st.secrets:
         try:
-            hf_url = "https://huggingface.co"
+            hf_domain = "https://huggingface.co"
+            hf_path = "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
             hf_headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-            r = requests.post(hf_url, headers=hf_headers, json={"inputs": prompt_en}, timeout=45)
+            r = requests.post(hf_domain + hf_path, headers=hf_headers, json={"inputs": prompt_en}, timeout=50)
             if r.status_code == 200 and len(r.content) > 2000:
                 return r.content
         except Exception:
             pass
 
-    for u in urls:
-        try:
-            r = requests.get(u, headers=headers, timeout=45)
-            if r.status_code == 200 and "image" in r.headers.get("Content-Type", "") and len(r.content) > 2000:
-                return r.content
-        except Exception:
-            continue
+    # 2. Backup Pollinations Engine
+    encoded = urllib.parse.quote(prompt_en[:200])
+    seed = random.randint(1, 99999)
+    headers = {"User-Agent": "Mozilla/5.0"}
+    p_domain = "https://pollinations.ai"
+    p_path = "/prompt/"
+    try:
+        r = requests.get(f"{p_domain}{p_path}{encoded}?width=1024&height=1024&seed={seed}&nologo=true", headers=headers, timeout=45)
+        if r.status_code == 200 and "image" in r.headers.get("Content-Type", "") and len(r.content) > 2000:
+            return r.content
+    except Exception:
+        pass
     return None
 
 # Header + Branding
@@ -285,13 +281,13 @@ if user_input:
             st.markdown(jawab)
             st.session_state.messages.append({"role": "assistant", "content": jawab})
 
-        # 4. Photo Studio (Multi-Engine)
+        # 4. Photo Studio (FLUX.1 + Backup)
         elif wants_photo:
             with st.spinner("✨ 4K HD Photo taiyar ho rahi hai..."):
                 if active_image is not None:
                     desc_res = client.models.generate_content(
                         model="gemini-3.5-flash-lite",
-                        contents=[active_image, f"Describe the person's clothing, pose, face expression, and style in English, and apply this edit: {actual_request}. Ultra-realistic 4K DSLR HDR photography. Output ONLY a short 25-word English prompt."]
+                        contents=[active_image, f"Describe the person's clothing, pose, face expression, and style in this image in English, and apply this edit: {actual_request}. Ultra-realistic 4K DSLR HDR photography. Output ONLY a short 25-word English prompt."]
                     )
                     final_prompt = desc_res.text.strip()
                 else:
@@ -308,7 +304,7 @@ if user_input:
                     st.download_button("⬇️ HD Photo Download Karein", data=img_bytes, file_name="lalit_sahu_ai_4k.png", mime="image/png")
                     jawab = "Boss, aapki 4K realistic photo taiyar hai!" if st.session_state.is_boss else "Aapki 4K realistic photo taiyar hai!"
                 else:
-                    jawab = "Abhi free photo servers par traffic zyada hai. Permanent 100% fast photo generation ke liye Streamlit Secrets mein free HuggingFace HF_TOKEN add karein."
+                    jawab = "Abhi photo server par traffic zyada hai, 10 second baad dubara try karein."
                     st.warning(jawab)
 
                 st.session_state.messages.append({"role": "assistant", "content": jawab})
