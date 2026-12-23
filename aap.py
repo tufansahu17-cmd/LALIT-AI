@@ -14,85 +14,104 @@ client = genai.Client(api_key=API_KEY)
 
 st.set_page_config(
     page_title="Lalit Sahu AI",
-    page_icon="💖",
+    page_icon="✨",
     layout="centered",
     initial_sidebar_state="collapsed"
 )
 
-# Clean Pink VIP CSS + Text Visibility Fix + Hide Bottom Badges
+# Google / Gemini Clean Pure White UI CSS
 st.markdown("""
 <style>
+    /* Pure White Clean Background */
     .stApp {
-        background: radial-gradient(circle at top, #2d0c24 0%, #160713 55%, #0a0309 100%);
-        color: #fdf2f8;
+        background-color: #ffffff !important;
+        color: #1f1f1f !important;
+        font-family: 'Google Sans', 'Segoe UI', Roboto, sans-serif;
     }
     
-    /* Hide Streamlit Menus, Footers & Floating Badges */
-    #MainMenu, footer, header, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"], .viewerBadge_container__1QSob, [class*="viewerBadge"] {
+    /* Hide Streamlit Menus & Footers */
+    #MainMenu, footer, header, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
         display: none !important;
         visibility: hidden !important;
     }
 
-    /* Compact Header & Developer Badge */
-    .vip-header {
+    /* Google-Style Clean Header */
+    .google-header {
         text-align: center;
-        padding: 12px 5px 8px 5px;
+        padding: 10px 5px 12px 5px;
+        border-bottom: 1px solid #f1f3f4;
+        margin-bottom: 12px;
     }
-    .vip-title {
+    .google-title {
         font-size: 26px;
-        font-weight: 800;
-        background: linear-gradient(90deg, #ff9a9e, #ff4d94, #e879f9);
+        font-weight: 700;
+        background: linear-gradient(90deg, #4285f4, #9b72cb, #d96570);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         margin: 0;
+        letter-spacing: -0.3px;
     }
-    .dev-badge {
+    .dev-pill {
         display: inline-block;
         margin-top: 6px;
         padding: 4px 14px;
-        border-radius: 20px;
+        border-radius: 999px;
         font-size: 12px;
         font-weight: 600;
-        color: #fbcfe8;
-        background: rgba(236, 72, 153, 0.18);
-        border: 1px solid rgba(244, 114, 182, 0.45);
-        box-shadow: 0 0 12px rgba(236, 72, 153, 0.25);
-        letter-spacing: 0.4px;
+        color: #1a73e8;
+        background-color: #e8f0fe;
+        border: 1px solid #d2e3fc;
     }
 
-    /* Chat Bubbles */
+    /* Clean Chat Bubbles */
     [data-testid="stChatMessage"] {
-        background: rgba(52, 15, 41, 0.65);
-        border: 1px solid rgba(244, 114, 182, 0.25);
-        border-radius: 16px;
-        padding: 12px 16px;
-        margin-bottom: 10px;
+        background-color: #f8f9fa !important;
+        border: 1px solid #e8eaed !important;
+        border-radius: 18px !important;
+        padding: 12px 16px !important;
+        margin-bottom: 10px !important;
+        color: #1f1f1f !important;
+    }
+    [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] span {
+        color: #1f1f1f !important;
+        font-size: 15.5px !important;
+        line-height: 1.55 !important;
     }
 
-    /* Top Small Buttons */
+    /* Top Control Buttons & Radio Text */
+    .stRadio label, .stCheckbox label, [data-testid="stWidgetLabel"] {
+        color: #1f1f1f !important;
+        font-weight: 500 !important;
+    }
     .stButton > button {
         width: 100%;
-        background: rgba(80, 20, 62, 0.85) !important;
-        color: #fce7f3 !important;
-        border: 1px solid rgba(244, 114, 182, 0.45) !important;
-        border-radius: 12px !important;
-        padding: 6px 8px !important;
+        background-color: #f1f3f4 !important;
+        color: #1f1f1f !important;
+        border: 1px solid #dadce0 !important;
+        border-radius: 999px !important;
+        padding: 6px 12px !important;
         font-size: 13px !important;
+        font-weight: 500 !important;
+    }
+    .stButton > button:hover {
+        background-color: #e8eaed !important;
+        border-color: #1a73e8 !important;
     }
 
-    /* Bottom Chat Input Text Visibility Fix */
+    /* Google Pill-Shaped Bottom Input Bar */
     [data-testid="stChatInput"] {
-        border-radius: 22px !important;
-        border: 1.5px solid #ff4d94 !important;
-        background-color: #ffffff !important;
+        border-radius: 28px !important;
+        border: 1px solid #dadce0 !important;
+        background-color: #f0f4f9 !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
     }
     [data-testid="stChatInput"] textarea {
-        color: #111827 !important;
-        caret-color: #ff0844 !important;
+        color: #1f1f1f !important;
+        caret-color: #1a73e8 !important;
         font-size: 16px !important;
     }
     [data-testid="stChatInput"] textarea::placeholder {
-        color: #6b7280 !important;
+        color: #5f6368 !important;
         opacity: 1 !important;
     }
 </style>
@@ -100,7 +119,7 @@ st.markdown("""
 
 def play_voice(text_to_speak):
     try:
-        clean_text = text_to_speak.replace("*", "").replace("#", "").replace("💖", "").replace("✨", "").replace("🤖", "")
+        clean_text = text_to_speak.replace("*", "").replace("#", "").replace("✨", "").replace("🤖", "")
         tts = gTTS(text=clean_text, lang="hi", slow=False)
         audio_fp = BytesIO()
         tts.write_to_fp(audio_fp)
@@ -112,11 +131,11 @@ def play_voice(text_to_speak):
     except Exception:
         pass
 
-# Clean Title + Developed by Lalit Sahu • Odisha
+# Google-Style Header + Developer Badge
 st.markdown(f"""
-<div class="vip-header">
-    <h1 class="vip-title">💖 {MERA_NAAM} AI</h1>
-    <div class="dev-badge">✨ Developed by {MERA_NAAM} • {MERA_STATE} ✨</div>
+<div class="google-header">
+    <h1 class="google-title">✨ {MERA_NAAM} AI</h1>
+    <div class="dev-pill">Developed by {MERA_NAAM} • {MERA_STATE}</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -125,7 +144,7 @@ if "show_camera" not in st.session_state:
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Compact Top Control Bar
+# Clean Top Control Bar
 c1, c2, c3, c4 = st.columns([2.2, 1.0, 1.0, 0.7])
 with c1:
     mode = st.radio("Mode", ["💬 Chat", "🎨 Photo Edit"], horizontal=True, label_visibility="collapsed")
@@ -144,15 +163,15 @@ camera_photo = None
 if st.session_state.show_camera:
     camera_photo = st.camera_input("📸 Photo khinchein")
 
-# Chat History
+# Clean Chat History
 for msg in st.session_state.messages:
-    avatar = "🧑‍💻" if msg["role"] == "user" else "💖"
+    avatar = "🧑" if msg["role"] == "user" else "✨"
     with st.chat_message(msg["role"], avatar=avatar):
         st.markdown(msg["content"])
 
-# Clean Bottom Input Bar
+# Google-Style Bottom Input Bar (+ Photo, Mic, Clear Black Text)
 user_input = st.chat_input(
-    "Yahan likhein...",
+    "Ask Lalit Sahu AI...",
     accept_file=True,
     file_type=["jpg", "jpeg", "png"],
     accept_audio=True,
@@ -163,7 +182,7 @@ if user_input:
     uploaded_files = user_input.files or []
     audio_file = user_input.audio
 
-    with st.chat_message("user", avatar="🧑‍💻"):
+    with st.chat_message("user", avatar="🧑"):
         image = None
         if uploaded_files:
             image = Image.open(uploaded_files[0])
@@ -181,11 +200,11 @@ if user_input:
 
     st.session_state.messages.append({"role": "user", "content": prompt_text})
 
-    with st.chat_message("assistant", avatar="💖"):
+    with st.chat_message("assistant", avatar="✨"):
         sawal = prompt_text.lower()
         jawab = ""
         if not audio_file and ("kisne banaya" in sawal or "kaun banaya" in sawal or "who made you" in sawal):
-            jawab = f"Mujhe **{MERA_NAAM}** ({MERA_STATE}) ne develop kiya hai! Main unka personal AI assistant hoon. 💖"
+            jawab = f"Mujhe **{MERA_NAAM}** ({MERA_STATE}) ne develop kiya hai! Main unka personal AI assistant hoon."
             st.markdown(jawab)
             st.session_state.messages.append({"role": "assistant", "content": jawab})
 
@@ -217,7 +236,7 @@ if user_input:
                     st.error(f"Error: {e}")
 
         else:
-            with st.spinner("💖 Soch raha hoon..."):
+            with st.spinner("Soch raha hoon..."):
                 contents = []
                 if image is not None:
                     contents.append(image)
