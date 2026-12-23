@@ -189,23 +189,22 @@ if user_input:
         elif mode == "🎨 Photo Studio" and not audio_file:
             with st.spinner("✨ Free 4K HD Photo taiyar ho rahi hai..."):
                 try:
-                    # Agar photo bheji hai toh Gemini se exact description banwayenge
                     if image is not None:
                         desc_res = client.models.generate_content(
                             model="gemini-3.5-flash-lite",
-                            contents=[image, f"Describe the person's exact clothing, pose, background, and lighting in this image in detail in English, and apply this edit request: {prompt_text}. Keep it ultra-realistic 4K HDR photography style. Output ONLY the English image prompt."]
+                            contents=[image, f"Describe the person's exact clothing, pose, background, and lighting in this image in detail in English, and apply this edit request: {prompt_text}. Keep it ultra-realistic 4K HDR photography style. Output ONLY a short 35-word English image prompt."]
                         )
                         final_prompt = desc_res.text.strip()
                     else:
                         trans_res = client.models.generate_content(
                             model="gemini-3.5-flash-lite",
-                            contents=f"Convert this image request into a detailed ultra-realistic 4K photography prompt in English (output ONLY the English prompt): {prompt_text}"
+                            contents=f"Convert this image request into a detailed ultra-realistic 4K photography prompt in English (output ONLY a short 35-word English prompt): {prompt_text}"
                         )
                         final_prompt = trans_res.text.strip()
 
                     encoded_prompt = urllib.parse.quote(final_prompt)
                     img_url = f"https://pollinations.ai{encoded_prompt}?width=1024&height=1024&nologo=true&enhance=true"
-                    img_resp = requests.get(img_url, timeout=45)
+                    img_resp = requests.get(img_url, timeout=60)
 
                     if img_resp.status_code == 200:
                         generated_img = Image.open(BytesIO(img_resp.content))
