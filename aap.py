@@ -9,7 +9,6 @@ import requests
 import urllib.parse
 import json
 import random
-import time
 
 LOCAL_API_KEY = "YAHAN_APNI_API_KEY_DALEIN"
 try:
@@ -53,35 +52,39 @@ def speak_direct(text_to_speak):
         pass
 
 def generate_smart_image(prompt_en):
-    hf_token = st.secrets.get("HF_TOKEN", None) if hasattr(st, "secrets") else None
+    hf_token = None
+    try:
+        if "HF_TOKEN" in st.secrets:
+            hf_token = st.secrets["HF_TOKEN"]
+    except Exception:
+        pass
+
     if hf_token:
         try:
-            hf_u = "https://huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
+            hf_u = "https://huggingface.co"
             r = requests.post(hf_u, headers={"Authorization": f"Bearer {hf_token}"}, json={"inputs": prompt_en}, timeout=45)
             if r.status_code == 200 and len(r.content) > 2000:
-                return r.content
+                return r.content, None
         except Exception:
             pass
-
-    encoded = urllib.parse.quote(prompt_en[:300])
-    for m_name in ["flux", "turbo"]:
-        for _ in range(2):
-            try:
-                p_u = f"https://pollinations.ai{encoded}?width=1024&height=1024&seed={random.randint(1,999999)}&nologo=true&model={m_name}"
-                r = requests.get(p_u, headers={"User-Agent": "Mozilla/5.0"}, timeout=40)
-                if r.status_code == 200 and "image" in r.headers.get("Content-Type", "") and len(r.content) > 2500:
-                    return r.content
-                time.sleep(1.5)
-            except Exception:
-                time.sleep(1)
 
     try:
         res_img = client.models.generate_images(model="imagen-3.0-generate-002", prompt=prompt_en, config=types.GenerateImagesConfig(number_of_images=1))
         if res_img.generated_images:
-            return res_img.generated_images[0].image.image_bytes
+            return res_img.generated_images[0].image.image_bytes, None
     except Exception:
         pass
-    return None
+
+    encoded = urllib.parse.quote(prompt_en[:250])
+    seed = random.randint(1, 999999)
+    direct_url = f"https://pollinations.ai{encoded}?width=1024&height=1024&seed={seed}&nologo=true"
+    try:
+        r = requests.get(direct_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=35)
+        if r.status_code == 200 and len(r.content) > 2500:
+            return r.content, direct_url
+    except Exception:
+        pass
+    return None, direct_url
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "is_boss" not in st.session_state:
@@ -112,12 +115,6 @@ if actual_request := st.chat_input("Jarvis se coding karwayein, sawal poochhein 
         st.markdown(actual_request)
 
     sawal = actual_request.lower().strip()
-    coding_words = ["code", "coding", "python", "html", "css", "js", "script", "program", "app bana", "bug"]
-    is_coding = any(c in sawal for c in coding_words)
-    photo_words = ["photo", "image", "picture", "tasveer", "draw", "wallpaper", "poster", "logo"]
-    action_words = ["banao", "banado", "generate", "create", "edit", "dikhao", "make"]
-    wants_photo = (not is_coding) and any(p in sawal for p in photo_words) and any(a in sawal for a in action_words)
-
     with st.chat_message("assistant"):
         jawab = ""
         if SECRET_CODE in sawal:
@@ -129,38 +126,51 @@ if actual_request := st.chat_input("Jarvis se coding karwayein, sawal poochhein 
             jawab = f"Mujhe **{MERA_NAAM}** ({MERA_STATE}) ne develop kiya hai! Wahi mere asli maalik hain."
             st.markdown(jawab)
             st.session_state.messages.append({"role": "assistant", "content": jawab})
-        elif wants_photo:
-            with st.spinner("✨ 4K HD Studio mein photo ban rahi hai..."):
-                rules = "Write a 35-word detailed English image prompt with lighting and 8K realistic style. Output ONLY the English prompt."
-                q_in = [active_image, f"{rules} Edit: {actual_request}"] if active_image is not None else f"{rules} Subject: {actual_request}"
-                try:
-                    p_res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=q_in)
-                    img_bytes = generate_smart_image(p_res.text.strip())
-                    if img_bytes:
-                        st.image(Image.open(BytesIO(img_bytes)), caption="✨ Lalit Sahu AI 4K Studio")
-                        st.download_button("⬇️ Download HD Photo", data=img_bytes, file_name="lalit_ai_4k.png", mime="image/png")
-                        jawab = "Boss, aapki 4K photo taiyar hai!" if st.session_state.is_boss else "Aapki 4K photo taiyar hai!"
-                    else:
-                        jawab = "Photo server abhi busy hai, thodi der baad try karein."
-                        st.warning(jawab)
-                except Exception as e:
-                    jawab = f"Photo error: {e}"
-                    st.error(jawab)
-                st.session_state.messages.append({"role": "assistant", "content": jawab})
         else:
-            with st.spinner("Soch raha hoon..."):
-                hist = "\n".join([f"{'User' if m['role']=='user' else 'Jarvis'}: {m['content']}" for m in st.session_state.messages[-8:-1]])
-                full_q = f"History:\n{hist}\n\nUser: {actual_request}" if hist else actual_request
-                contents = [active_image, full_q] if active_image is not None else [full_q]
-                boss_msg = f"User tumhara maalik {MERA_NAAM} ({MERA_STATE}) hai, use Boss keh kar baat karna." if st.session_state.is_boss else f"Tumhe {MERA_NAAM} ({MERA_STATE}) ne banaya hai."
-                sys_p = f"Tumhara naam Jarvis hai. {boss_msg} Hamesha Hinglish mein dostana aur saaf jawab do. Coding maangne par poora code block mein do."
+            with st.spinner("Jarvis kaam kar raha hai..."):
                 try:
-                    res = client.models.generate_content(model="gemini-3.5-flash", contents=[sys_p] + contents)
-                    jawab = res.text
-                    st.markdown(jawab)
+                    check = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=f"Does user want to generate or edit an image/photo (NOT writing code)? Reply ONLY YES or NO. Message: {actual_request}"
+                    )
+                    is_img = "YES" in check.text.upper()
+                except Exception:
+                    is_img = False
+
+                if is_img:
+                    try:
+                        p_res = client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=[active_image, f"Write a 35-word detailed English image prompt with 8K realistic lighting. Output ONLY prompt: {actual_request}"] if active_image else f"Write a 35-word detailed English image prompt with 8K realistic lighting. Output ONLY prompt: {actual_request}"
+                        )
+                        img_bytes, direct_url = generate_smart_image(p_res.text.strip())
+                        if img_bytes:
+                            st.image(Image.open(BytesIO(img_bytes)), caption="✨ Lalit Sahu AI 4K Studio")
+                            st.download_button("⬇️ Download HD Photo", data=img_bytes, file_name="lalit_ai_4k.png", mime="image/png")
+                            jawab = "Boss, aapki 4K photo taiyar hai!" if st.session_state.is_boss else "Aapki 4K photo taiyar hai!"
+                        elif direct_url:
+                            st.image(direct_url, caption="✨ Lalit Sahu AI Studio")
+                            jawab = "Boss, aapki photo taiyar hai!" if st.session_state.is_boss else "Aapki photo taiyar hai!"
+                        else:
+                            jawab = "Photo server abhi busy hai, thodi der baad try karein."
+                            st.warning(jawab)
+                    except Exception as e:
+                        jawab = f"Photo error: {e}"
+                        st.error(jawab)
                     st.session_state.messages.append({"role": "assistant", "content": jawab})
-                except Exception as e:
-                    st.error(f"Asli Error: {e}")
+                else:
+                    hist = "\n".join([f"{'User' if m['role']=='user' else 'Jarvis'}: {m['content']}" for m in st.session_state.messages[-8:-1]])
+                    full_q = f"History:\n{hist}\n\nUser: {actual_request}" if hist else actual_request
+                    contents = [active_image, full_q] if active_image is not None else [full_q]
+                    boss_msg = f"User tumhara maalik {MERA_NAAM} ({MERA_STATE}) hai, use Boss keh kar baat karna." if st.session_state.is_boss else f"Tumhe {MERA_NAAM} ({MERA_STATE}) ne banaya hai."
+                    sys_p = f"Tumhara naam Jarvis hai. {boss_msg} Hamesha Hinglish mein dostana aur saaf jawab do. Coding maangne par poora working code block mein do."
+                    try:
+                        res = client.models.generate_content(model="gemini-3.5-flash", contents=[sys_p] + contents)
+                        jawab = res.text
+                        st.markdown(jawab)
+                        st.session_state.messages.append({"role": "assistant", "content": jawab})
+                    except Exception as e:
+                        st.error(f"Asli Error: {e}")
 
         if voice_on and jawab:
             speak_direct(jawab)
