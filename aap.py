@@ -13,7 +13,6 @@ import random
 # ==========================================
 # 1. API KEY AUR BASIC SETUP
 # ==========================================
-# Agar PC par chala rahe hain toh neeche "YAHAN_APNI_API_KEY_DALEIN" ki jagah apni asli key dalein
 LOCAL_API_KEY = "YAHAN_APNI_API_KEY_DALEIN"
 
 try:
@@ -72,7 +71,7 @@ def generate_smart_image(prompt_en):
 
     if hf_token:
         try:
-            hf_u = "https://huggingface.co"
+            hf_u = "https://huggingface.co" + "/hf-inference/models/black-forest-labs/FLUX.1-schnell"
             r = requests.post(hf_u, headers={"Authorization": f"Bearer {hf_token}"}, json={"inputs": prompt_en}, timeout=55)
             if r.status_code == 200 and len(r.content) > 2000:
                 return r.content
@@ -152,7 +151,7 @@ if actual_request := st.chat_input("Jarvis se kuch bhi poochhein ya photo banway
                 rules = "Convert to a 40-word English prompt for FLUX.1 image AI. Specify exact gender, attire, pose. For Hindu deities like Shri Ram describe majestic male warrior god with golden crown mukut, tilak, bow and arrow, divine aura, 8K DSLR realistic. Output ONLY English prompt."
                 q_in = [active_image, f"{rules} Edit this person: {actual_request}"] if active_image is not None else f"{rules} Request: {actual_request}"
                 try:
-                    p_res = client.models.generate_content(model="gemini-2.5-flash-lite", contents=q_in)
+                    p_res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=q_in)
                     img_bytes = generate_smart_image(p_res.text.strip())
                     if img_bytes:
                         st.image(Image.open(BytesIO(img_bytes)), caption="✨ Lalit Sahu AI 4K Studio")
@@ -175,7 +174,7 @@ if actual_request := st.chat_input("Jarvis se kuch bhi poochhein ya photo banway
 
                 try:
                     res = client.models.generate_content(
-                        model="gemini-2.5-flash-lite",
+                        model="gemini-3.5-flash-lite",
                         contents=[f"Tumhara naam Jarvis hai. {boss_msg} Hamesha Hinglish mein dostana aur saaf jawab dena."] + contents
                     )
                     jawab = res.text
