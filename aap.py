@@ -176,10 +176,9 @@ if user_input:
                 full_q = f"History:\n{hist}\nUser: {actual_request}" if hist else actual_request
                 contents = [active_image, full_q] if active_image is not None else [full_q]
                 boss_msg = f"User tumhara asli maalik {MERA_NAAM} ({MERA_STATE}) hai, use izzat se 'Boss' keh kar baat karna." if st.session_state.is_boss else f"Tumhe {MERA_NAAM} ({MERA_STATE}) ne develop kiya hai."
-                                res = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=[f"Tumhara naam Jarvis hai. {boss_msg} Hamesha Hinglish mein dostana aur saaf jawab dena."] + contents
-                )
+                             
+                res = client.models.generate_content(model="gemini-2.5-flash", contents=[f"Tumhara naam Jarvis hai. {boss_msg} Hamesha Hinglish mein dostana aur saaf jawab dena."] + contents)
+
                 jawab = res.text
                 st.markdown(jawab)
                 st.session_state.messages.append({"role": "assistant", "content": jawab})
