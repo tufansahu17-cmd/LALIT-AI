@@ -5,6 +5,8 @@ from PIL import Image
 from io import BytesIO
 from gtts import gTTS
 import base64
+import requests
+import urllib.parse
 
 API_KEY = st.secrets["API_KEY"]
 MERA_NAAM = "Lalit Sahu"
@@ -22,20 +24,15 @@ st.set_page_config(
 # Google / Gemini Clean Pure White UI CSS
 st.markdown("""
 <style>
-    /* Pure White Clean Background */
     .stApp {
         background-color: #ffffff !important;
         color: #1f1f1f !important;
         font-family: 'Google Sans', 'Segoe UI', Roboto, sans-serif;
     }
-    
-    /* Hide Streamlit Menus & Footers */
     #MainMenu, footer, header, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
         display: none !important;
         visibility: hidden !important;
     }
-
-    /* Google-Style Clean Header */
     .google-header {
         text-align: center;
         padding: 10px 5px 12px 5px;
@@ -49,7 +46,6 @@ st.markdown("""
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         margin: 0;
-        letter-spacing: -0.3px;
     }
     .dev-pill {
         display: inline-block;
@@ -62,8 +58,6 @@ st.markdown("""
         background-color: #e8f0fe;
         border: 1px solid #d2e3fc;
     }
-
-    /* Clean Chat Bubbles */
     [data-testid="stChatMessage"] {
         background-color: #f8f9fa !important;
         border: 1px solid #e8eaed !important;
@@ -75,10 +69,7 @@ st.markdown("""
     [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] span {
         color: #1f1f1f !important;
         font-size: 15.5px !important;
-        line-height: 1.55 !important;
     }
-
-    /* Top Control Buttons & Radio Text */
     .stRadio label, .stCheckbox label, [data-testid="stWidgetLabel"] {
         color: #1f1f1f !important;
         font-weight: 500 !important;
@@ -91,19 +82,11 @@ st.markdown("""
         border-radius: 999px !important;
         padding: 6px 12px !important;
         font-size: 13px !important;
-        font-weight: 500 !important;
     }
-    .stButton > button:hover {
-        background-color: #e8eaed !important;
-        border-color: #1a73e8 !important;
-    }
-
-    /* Google Pill-Shaped Bottom Input Bar */
     [data-testid="stChatInput"] {
         border-radius: 28px !important;
         border: 1px solid #dadce0 !important;
         background-color: #f0f4f9 !important;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
     }
     [data-testid="stChatInput"] textarea {
         color: #1f1f1f !important;
@@ -124,14 +107,12 @@ def play_voice(text_to_speak):
         audio_fp = BytesIO()
         tts.write_to_fp(audio_fp)
         audio_bytes = audio_fp.getvalue()
-        
         st.audio(audio_bytes, format="audio/mp3", autoplay=True)
         b64 = base64.b64encode(audio_bytes).decode()
         st.markdown(f'<audio autoplay="true" style="display:none;"><source src="data:audio/mp3;base64,{b64}" type="audio/mp3"></audio>', unsafe_allow_html=True)
     except Exception:
         pass
 
-# Google-Style Header + Developer Badge
 st.markdown(f"""
 <div class="google-header">
     <h1 class="google-title">✨ {MERA_NAAM} AI</h1>
@@ -144,10 +125,9 @@ if "show_camera" not in st.session_state:
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Clean Top Control Bar
 c1, c2, c3, c4 = st.columns([2.2, 1.0, 1.0, 0.7])
 with c1:
-    mode = st.radio("Mode", ["💬 Chat", "🎨 Photo Edit"], horizontal=True, label_visibility="collapsed")
+    mode = st.radio("Mode", ["💬 Chat", "🎨 Photo Studio"], horizontal=True, label_visibility="collapsed")
 with c2:
     if st.button("📸 Cam"):
         st.session_state.show_camera = not st.session_state.show_camera
@@ -163,13 +143,11 @@ camera_photo = None
 if st.session_state.show_camera:
     camera_photo = st.camera_input("📸 Photo khinchein")
 
-# Clean Chat History
 for msg in st.session_state.messages:
     avatar = "🧑" if msg["role"] == "user" else "✨"
     with st.chat_message(msg["role"], avatar=avatar):
         st.markdown(msg["content"])
 
-# Google-Style Bottom Input Bar (+ Photo, Mic, Clear Black Text)
 user_input = st.chat_input(
     "Ask Lalit Sahu AI...",
     accept_file=True,
@@ -208,31 +186,39 @@ if user_input:
             st.markdown(jawab)
             st.session_state.messages.append({"role": "assistant", "content": jawab})
 
-        elif mode == "🎨 Photo Edit" and not audio_file:
-            with st.spinner("✨ Photo ban rahi hai..."):
+        elif mode == "🎨 Photo Studio" and not audio_file:
+            with st.spinner("✨ Free 4K HD Photo taiyar ho rahi hai..."):
                 try:
-                    contents = [image, prompt_text] if image is not None else prompt_text
-                    response = client.models.generate_content(
-                        model="gemini-2.5-flash-image",
-                        contents=contents,
-                        config=types.GenerateContentConfig(
-                            response_modalities=["TEXT", "IMAGE"]
+                    # Agar photo bheji hai toh Gemini se exact description banwayenge
+                    if image is not None:
+                        desc_res = client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=[image, f"Describe the person's exact clothing, pose, background, and lighting in this image in detail in English, and apply this edit request: {prompt_text}. Keep it ultra-realistic 4K HDR photography style. Output ONLY the English image prompt."]
                         )
-                    )
-                    jawab = "Aapki photo taiyar hai!"
-                    for part in response.candidates[0].content.parts:
-                        if part.text:
-                            st.markdown(part.text)
-                            jawab = part.text
-                        if part.inline_data:
-                            edited_img = Image.open(BytesIO(part.inline_data.data))
-                            st.image(edited_img)
-                            buf = BytesIO()
-                            edited_img.save(buf, format="PNG")
-                            st.download_button("⬇️ Download Photo", data=buf.getvalue(), file_name="lalit_ai.png", mime="image/png")
+                        final_prompt = desc_res.text.strip()
+                    else:
+                        trans_res = client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=f"Convert this image request into a detailed ultra-realistic 4K photography prompt in English (output ONLY the English prompt): {prompt_text}"
+                        )
+                        final_prompt = trans_res.text.strip()
+
+                    encoded_prompt = urllib.parse.quote(final_prompt)
+                    img_url = f"https://pollinations.ai{encoded_prompt}?width=1024&height=1024&nologo=true&enhance=true"
+                    img_resp = requests.get(img_url, timeout=45)
+
+                    if img_resp.status_code == 200:
+                        generated_img = Image.open(BytesIO(img_resp.content))
+                        st.image(generated_img, caption="✨ Lalit Sahu AI 4K Studio")
+                        st.download_button("⬇️ HD Photo Download Karein", data=img_resp.content, file_name="lalit_sahu_ai_4k.png", mime="image/png")
+                        jawab = "Aapki 4K realistic photo taiyar hai! Neeche Download button se save kar lein."
+                    else:
+                        jawab = "Abhi image server busy hai, 10 second baad dubara try karein."
+                        st.warning(jawab)
+
                     st.session_state.messages.append({"role": "assistant", "content": jawab})
                 except Exception as e:
-                    jawab = "Photo edit karne mein error aaya."
+                    jawab = "Photo banane mein network error aaya."
                     st.error(f"Error: {e}")
 
         else:
